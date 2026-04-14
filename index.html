@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anonymous Review & Comments System</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --color-background-primary: #ffffff;
+      --color-background-secondary: #f5f4f0;
+      --color-background-tertiary: #eeede8;
+      --color-text-primary: #1a1a18;
+      --color-text-secondary: #6b6b67;
+      --color-text-tertiary: #9e9e9a;
+      --color-border-tertiary: rgba(0,0,0,0.12);
+      --color-border-secondary: rgba(0,0,0,0.22);
+      --color-border-primary: rgba(0,0,0,0.35);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "SFMono-Regular", Consolas, monospace;
+      --border-radius-md: 8px;
+      --border-radius-lg: 12px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-background-primary: #1c1c1a;
+        --color-background-secondary: #252523;
+        --color-background-tertiary: #2e2e2b;
+        --color-text-primary: #f0efea;
+        --color-text-secondary: #a0a09b;
+        --color-text-tertiary: #6b6b67;
+        --color-border-tertiary: rgba(255,255,255,0.1);
+        --color-border-secondary: rgba(255,255,255,0.18);
+        --color-border-primary: rgba(255,255,255,0.3);
+      }
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-background-tertiary);
+      color: var(--color-text-primary);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .app { width: 100%; max-width: 620px; }
+
+    .header { margin-bottom: 1.5rem; }
+    .header h1 { font-size: 20px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 4px; }
+    .header p { font-size: 13px; color: var(--color-text-secondary); }
+
+    .tab-bar { display: flex; gap: 8px; margin-bottom: 1.5rem; }
+    .tab { padding: 8px 18px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: transparent; font-size: 14px; font-weight: 400; color: var(--color-text-secondary); cursor: pointer; transition: all 0.15s; font-family: var(--font-sans); }
+    .tab.active { background: var(--color-background-secondary); color: var(--color-text-primary); font-weight: 500; border-color: var(--color-border-primary); }
+    .tab:hover:not(.active) { background: var(--color-background-secondary); }
+
+    .card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+
+    label { display: block; font-size: 13px; color: var(--color-text-secondary); margin-bottom: 6px; margin-top: 14px; }
+    label:first-of-type { margin-top: 0; }
+
+    input, textarea, select {
+      width: 100%; padding: 8px 12px;
+      border: 0.5px solid var(--color-border-secondary);
+      border-radius: var(--border-radius-md);
+      background: var(--color-background-primary);
+      color: var(--color-text-primary);
+      font-size: 14px; font-family: var(--font-sans);
+    }
+    textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--color-border-primary); box-shadow: 0 0 0 2px rgba(0,0,0,0.06); }
+
+    .btn { padding: 9px 20px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: transparent; font-size: 14px; font-weight: 500; cursor: pointer; color: var(--color-text-primary); transition: all 0.15s; font-family: var(--font-sans); }
+    .btn:hover { background: var(--color-background-secondary); }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--color-text-primary); color: var(--color-background-primary); border-color: transparent; }
+    .btn-primary:hover { opacity: 0.88; background: var(--color-text-primary); }
+
+    .badge { display: inline-block; font-size: 11px; padding: 3px 9px; border-radius: 99px; font-weight: 500; }
+    .badge-suggestion { background: #E6F1FB; color: #0C447C; }
+    .badge-issue { background: #FCEBEB; color: #791F1F; }
+    .badge-praise { background: #EAF3DE; color: #27500A; }
+    .badge-idea { background: #FAEEDA; color: #633806; }
+
+    .anon-tag { font-size: 12px; color: var(--color-text-tertiary); font-style: italic; }
+    .meta-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .comment-body { font-size: 14px; color: var(--color-text-primary); line-height: 1.7; }
+    .timestamp { font-size: 12px; color: var(--color-text-tertiary); }
+
+    .empty { text-align: center; padding: 2rem; color: var(--color-text-tertiary); font-size: 14px; }
+
+    .lead-id { font-size: 12px; color: var(--color-text-secondary); background: var(--color-background-secondary); padding: 3px 10px; border-radius: 99px; border: 0.5px solid var(--color-border-tertiary); font-family: var(--font-mono); }
+
+    .success-toast { background: #EAF3DE; color: #27500A; border-radius: var(--border-radius-md); padding: 10px 16px; font-size: 13px; margin-bottom: 1rem; border: 0.5px solid #C0DD97; display: none; }
+
+    .filter-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1rem; align-items: center; }
+    .filter-btn { font-size: 12px; padding: 5px 14px; border-radius: 99px; border: 0.5px solid var(--color-border-secondary); background: transparent; cursor: pointer; color: var(--color-text-secondary); transition: all 0.15s; font-family: var(--font-sans); }
+    .filter-btn.active { border-color: var(--color-border-primary); color: var(--color-text-primary); background: var(--color-background-secondary); font-weight: 500; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; margin-bottom: 1.25rem; }
+    .stat-box { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 12px; text-align: center; }
+    .stat-num { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+    .stat-lbl { font-size: 11px; color: var(--color-text-secondary); margin-top: 2px; }
+
+    .lock-screen { text-align: center; padding: 2rem 1rem; }
+    .lock-icon { font-size: 32px; margin-bottom: 1rem; }
+
+    .section-title { font-size: 15px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 4px; }
+    .section-sub { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 1.25rem; line-height: 1.6; }
+
+    .char-count { font-size: 12px; color: var(--color-text-tertiary); text-align: right; margin-top: 4px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>Team review &amp; feedback</h1>
+    <p>Anonymous submissions — only leads can view responses.</p>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab active" onclick="switchTab('team')">Team member</button>
+    <button class="tab" onclick="switchTab('lead')">Lead view</button>
+  </div>
+
+  <!-- TEAM VIEW -->
+  <div id="tab-team">
+    <p class="section-title">Share your feedback</p>
+    <p class="section-sub">Your identity stays completely hidden. Be honest, be constructive.</p>
+
+    <div id="toast-success" class="success-toast">Your feedback was submitted anonymously.</div>
+
+    <div class="card">
+      <label>Category</label>
+      <select id="cat">
+        <option value="suggestion">Suggestion</option>
+        <option value="issue">Issue / concern</option>
+        <option value="praise">Praise</option>
+        <option value="idea">New idea</option>
+      </select>
+
+      <label>Topic (optional)</label>
+      <input type="text" id="topic" placeholder="e.g. Sprint planning, team communication…" maxlength="80" />
+
+      <label>Your comment</label>
+      <textarea id="comment" placeholder="Write your thoughts honestly — no one will know it's from you." maxlength="600" oninput="updateCount()"></textarea>
+      <div class="char-count"><span id="char-num">0</span> / 600</div>
+
+      <label>Rating (optional)</label>
+      <select id="rating">
+        <option value="">— skip —</option>
+        <option value="5">5 — Excellent</option>
+        <option value="4">4 — Good</option>
+        <option value="3">3 — Neutral</option>
+        <option value="2">2 — Needs improvement</option>
+        <option value="1">1 — Poor</option>
+      </select>
+
+      <div style="margin-top: 1.25rem; display: flex; justify-content: flex-end;">
+        <button class="btn btn-primary" onclick="submitFeedback()">Submit anonymously</button>
+      </div>
+    </div>
+
+    <p style="font-size: 12px; color: var(--color-text-tertiary); text-align: center; margin-top: 0.5rem;">No name, device, or session info is stored with your feedback.</p>
+  </div>
+
+  <!-- LEAD VIEW -->
+  <div id="tab-lead" style="display:none;">
+    <div id="lead-lock">
+      <div class="lock-screen">
+        <div class="lock-icon">&#128274;</div>
+        <p class="section-title" style="margin-bottom: 8px;">Lead access only</p>
+        <p class="section-sub">Enter your lead password to view all team feedback.</p>
+        <div style="max-width: 280px; margin: 0 auto;">
+          <input type="password" id="lead-pass" placeholder="Enter password" style="margin-bottom: 12px;" onkeydown="if(event.key==='Enter')checkPass()" />
+          <button class="btn btn-primary" style="width: 100%;" onclick="checkPass()">Unlock dashboard</button>
+          <div id="pass-err" style="display:none; margin-top: 8px; font-size: 13px; color: #A32D2D;">Incorrect password. Try again.</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="lead-dashboard" style="display:none;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 8px;">
+        <div>
+          <p class="section-title">Team feedback dashboard</p>
+          <p style="font-size: 12px; color: var(--color-text-tertiary);">All submissions are anonymous to the team.</p>
+        </div>
+        <button class="btn" style="font-size: 12px;" onclick="lockDashboard()">Lock</button>
+      </div>
+
+      <div class="stats-grid" id="stats-grid"></div>
+
+      <div class="filter-row">
+        <span style="font-size: 12px; color: var(--color-text-secondary);">Filter:</span>
+        <button class="filter-btn active" onclick="setFilter('all', this)">All</button>
+        <button class="filter-btn" onclick="setFilter('suggestion', this)">Suggestion</button>
+        <button class="filter-btn" onclick="setFilter('issue', this)">Issue</button>
+        <button class="filter-btn" onclick="setFilter('praise', this)">Praise</button>
+        <button class="filter-btn" onclick="setFilter('idea', this)">Idea</button>
+      </div>
+
+      <div id="comments-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const LEAD_PASS = "1234";
+  let activeFilter = "all";
+
+  let comments = JSON.parse(localStorage.getItem("anon_comments") || "null") || [
+    { id: 1, cat: "suggestion", topic: "Sprint planning", comment: "We should consider shorter sprint reviews — 45 mins max. The current 90-minute sessions lose focus after the first half.", rating: "4", ts: Date.now() - 86400000 * 2, ref: "A7F2" },
+    { id: 2, cat: "issue", topic: "Code review turnaround", comment: "PRs are sitting open for 3-4 days without reviews. Blocking my work. Maybe a 24-hour response SLA would help.", rating: "2", ts: Date.now() - 86400000, ref: "B3C9" },
+    { id: 3, cat: "praise", topic: "Team culture", comment: "The team has been really supportive lately. Great energy in the last two syncs. Keep it up.", rating: "5", ts: Date.now() - 3600000 * 5, ref: "D1E4" },
+    { id: 4, cat: "idea", topic: "Documentation", comment: "What if we ran monthly 'docs days' where everyone spends 2 hours only writing docs? Technical debt from missing docs is real.", rating: "", ts: Date.now() - 3600000 * 2, ref: "F8G6" },
+  ];
+
+  function save() { localStorage.setItem("anon_comments", JSON.stringify(comments)); }
+
+  function switchTab(t) {
+    document.getElementById("tab-team").style.display = t === "team" ? "block" : "none";
+    document.getElementById("tab-lead").style.display = t === "lead" ? "block" : "none";
+    document.querySelectorAll(".tab").forEach((b, i) => b.classList.toggle("active", (i === 0) === (t === "team")));
+  }
+
+  function updateCount() {
+    document.getElementById("char-num").textContent = document.getElementById("comment").value.length;
+  }
+
+  function genRef() { return Math.random().toString(36).substr(2, 4).toUpperCase(); }
+
+  function submitFeedback() {
+    const comment = document.getElementById("comment").value.trim();
+    if (!comment) { document.getElementById("comment").focus(); return; }
+    const entry = {
+      id: Date.now(),
+      cat: document.getElementById("cat").value,
+      topic: document.getElementById("topic").value.trim(),
+      comment,
+      rating: document.getElementById("rating").value,
+      ts: Date.now(),
+      ref: genRef()
+    };
+    comments.unshift(entry);
+    save();
+    document.getElementById("comment").value = "";
+    document.getElementById("topic").value = "";
+    document.getElementById("rating").value = "";
+    document.getElementById("char-num").textContent = "0";
+    const toast = document.getElementById("toast-success");
+    toast.style.display = "block";
+    setTimeout(() => toast.style.display = "none", 3000);
+  }
+
+  function checkPass() {
+    if (document.getElementById("lead-pass").value === LEAD_PASS) {
+      document.getElementById("lead-lock").style.display = "none";
+      document.getElementById("lead-dashboard").style.display = "block";
+      document.getElementById("pass-err").style.display = "none";
+      renderDashboard();
+    } else {
+      document.getElementById("pass-err").style.display = "block";
+      document.getElementById("lead-pass").value = "";
+      document.getElementById("lead-pass").focus();
+    }
+  }
+
+  function lockDashboard() {
+    document.getElementById("lead-lock").style.display = "block";
+    document.getElementById("lead-dashboard").style.display = "none";
+    document.getElementById("lead-pass").value = "";
+  }
+
+  function setFilter(f, el) {
+    activeFilter = f;
+    document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+    el.classList.add("active");
+    renderComments();
+  }
+
+  const catLabel = { suggestion: "Suggestion", issue: "Issue / concern", praise: "Praise", idea: "New idea" };
+  const catBadge = { suggestion: "badge-suggestion", issue: "badge-issue", praise: "badge-praise", idea: "badge-idea" };
+  const stars = n => n ? "★".repeat(+n) + "☆".repeat(5 - +n) : "";
+
+  function renderDashboard() {
+    const total = comments.length;
+    const bycat = { suggestion: 0, issue: 0, praise: 0, idea: 0 };
+    let rsum = 0, rcount = 0;
+    comments.forEach(c => { bycat[c.cat]++; if (c.rating) { rsum += +c.rating; rcount++; } });
+    const avg = rcount ? (rsum / rcount).toFixed(1) : "—";
+    document.getElementById("stats-grid").innerHTML = `
+      <div class="stat-box"><div class="stat-num">${total}</div><div class="stat-lbl">Total</div></div>
+      <div class="stat-box"><div class="stat-num">${bycat.suggestion}</div><div class="stat-lbl">Suggestions</div></div>
+      <div class="stat-box"><div class="stat-num">${bycat.issue}</div><div class="stat-lbl">Issues</div></div>
+      <div class="stat-box"><div class="stat-num">${bycat.praise}</div><div class="stat-lbl">Praise</div></div>
+      <div class="stat-box"><div class="stat-num">${avg}</div><div class="stat-lbl">Avg rating</div></div>
+    `;
+    renderComments();
+  }
+
+  function deleteComment(id) {
+    if (!confirm("Delete this submission permanently?")) return;
+    comments = comments.filter(c => c.id !== id);
+    save();
+    renderDashboard();
+  }
+
+  function renderComments() {
+    const filtered = activeFilter === "all" ? comments : comments.filter(c => c.cat === activeFilter);
+    const list = document.getElementById("comments-list");
+    if (!filtered.length) { list.innerHTML = `<div class="empty">No feedback in this category yet.</div>`; return; }
+    list.innerHTML = filtered.map(c => `
+      <div class="card">
+        <div class="meta-row">
+          <span class="badge ${catBadge[c.cat]}">${catLabel[c.cat]}</span>
+          ${c.topic ? `<span style="font-size: 13px; font-weight: 500; color: var(--color-text-primary);">${c.topic}</span>` : ""}
+          <span class="anon-tag">anonymous</span>
+          <span class="lead-id">#${c.ref}</span>
+          <span style="margin-left: auto;" class="timestamp">${timeAgo(c.ts)}</span>
+          <button onclick="deleteComment(${c.id})" style="margin-left: 6px; padding: 3px 10px; font-size: 12px; border-radius: var(--border-radius-md); border: 0.5px solid #F09595; background: transparent; color: #A32D2D; cursor: pointer; font-family: var(--font-sans); transition: background 0.15s;" onmouseover="this.style.background='#FCEBEB'" onmouseout="this.style.background='transparent'">Delete</button>
+        </div>
+        <p class="comment-body">${c.comment}</p>
+        ${c.rating ? `<div style="margin-top: 8px; font-size: 13px; color: var(--color-text-secondary);">${stars(c.rating)} <span style="font-size: 12px;">${c.rating}/5</span></div>` : ""}
+      </div>
+    `).join("");
+  }
+
+  function timeAgo(ts) {
+    const diff = Date.now() - ts;
+    const m = Math.floor(diff / 60000);
+    if (m < 1) return "just now";
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}h ago`;
+    return `${Math.floor(h / 24)}d ago`;
+  }
+</script>
+</body>
+</html>
